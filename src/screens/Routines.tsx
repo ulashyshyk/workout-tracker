@@ -11,6 +11,7 @@ import { ReorderList } from '../ui/ReorderList.tsx';
 import { openPicker } from './Picker.tsx';
 import { beginRoutine } from './Active.tsx';
 import { ExercisePage } from './ExercisePage.tsx';
+import { UnitSwitch } from './UnitSwitch.tsx';
 
 const warmupsText = (n: number) => `${n} warm-up${n > 1 ? 's' : ''}`;
 const planText = (e: RoutineEntry) => `${e.sets} ${e.sets === 1 ? 'set' : 'sets'}${e.warmups ? ` + ${warmupsText(e.warmups)}` : ''}`;
@@ -25,7 +26,7 @@ export function RoutinePage({ id }: { id: string }) {
   if (!routine) return null;
   return (
     <Screen title={routine.name} large left={<BackButton />}
-      right={<Button small onClick={() => openSheet('Edit routine', <RoutineEditor routine={routine} />)}>Edit</Button>}
+      right={<><UnitSwitch /><Button small onClick={() => openSheet('Edit routine', <RoutineEditor routine={routine} />)}>Edit</Button></>}
       footer={<div className="float" data-tabs=""><Button role="main" wide onClick={() => beginRoutine(routine)}>Start Workout</Button></div>}>
       <p className="subtitle">{done ? `Last done ${relativeDay(done.startedAt).toLowerCase()}` : 'Not done yet'}</p>
       <div className="group block">
@@ -54,6 +55,9 @@ export function RoutineEditor({ routine, draft, onSaved }: { routine?: Routine; 
   const [problem, setProblem] = useState('');
   useUnsaved(name !== (start?.name ?? '') || entries !== (start?.entries ?? entries) || (!start && entries.length > 0));
   const nameOf = (e: RoutineEntry) => exerciseOf(exercises, e.exerciseId).name;
+  const patch = (id: string, change: Partial<RoutineEntry>) => setEntries(entries.map((e) => (e.id === id ? { ...e, ...change } : e)));
+  // Stays on screen at 0, so the rows below don't jump up under your finger.
+  const hasWarmups = (e: RoutineEntry) => e.warmups > 0 || !!start?.entries.some((x) => x.id === e.id && x.warmups > 0);
 
   const save = () => {
     if (!entries.length) return setProblem('Add at least one exercise.');
@@ -79,9 +83,15 @@ export function RoutineEditor({ routine, draft, onSaved }: { routine?: Routine; 
           {(e, handle) => (
             <div className="row" data-edit="">
               <button type="button" className="remove" aria-label={`Remove ${nameOf(e)}`} onClick={() => setEntries(entries.filter((x) => x.id !== e.id))}><Icon name="minus" size={16} /></button>
-              <span className="row-text"><span className="row-title">{nameOf(e)}</span>{e.warmups > 0 && <span className="row-sub">+ {warmupsText(e.warmups)}</span>}</span>
-              <Stepper label={`Sets of ${nameOf(e)}`} value={e.sets} min={1} max={20} onChange={(sets) => setEntries(entries.map((x) => (x.id === e.id ? { ...x, sets } : x)))} />
+              <span className="row-text"><span className="row-title">{nameOf(e)}</span></span>
+              <Stepper label={`Sets of ${nameOf(e)}`} value={e.sets} min={1} max={20} onChange={(sets) => patch(e.id, { sets })} />
               {handle}
+              {hasWarmups(e) && (
+                <>
+                  <span className="row-sub">Warm-ups</span>
+                  <Stepper label={`Warm-ups of ${nameOf(e)}`} value={e.warmups} min={0} max={10} onChange={(warmups) => patch(e.id, { warmups })} />
+                </>
+              )}
             </div>
           )}
         </ReorderList>

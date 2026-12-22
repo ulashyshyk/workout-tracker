@@ -10,6 +10,7 @@ import { ReorderList } from '../ui/ReorderList.tsx';
 import { beginBlank, beginRoutine } from './Active.tsx';
 import { RoutineEditor, RoutinePage } from './Routines.tsx';
 import { Settings } from './Settings.tsx';
+import { UnitSwitch } from './UnitSwitch.tsx';
 import { backUp } from './files.ts';
 
 /** Ask for a backup after this many workouts, since they live on this phone alone. */
@@ -19,7 +20,7 @@ export function WorkoutTab() {
   const routines = useApp((s) => s.routines);
   const create = () => openSheet('New routine', <RoutineEditor />);
   return (
-    <Screen title="Workout" large right={<IconButton icon="gear" label="Settings" onClick={() => openSheet('Settings', <Settings />)} />}>
+    <Screen title="Workout" large right={<><UnitSwitch /><IconButton icon="gear" label="Settings" onClick={() => openSheet('Settings', <Settings />)} /></>}>
       <BackupReminder />
       <button type="button" className="blank-start block tight" onClick={beginBlank}>
         <span className="lead"><Icon name="plus" size={26} /></span>

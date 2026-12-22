@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { metricsFor, RECORD_NAME, recordName, recordText, repRecords, type Metric, type RecordKey } from '../model/stats.ts';
-import { clock, fromKg, num, setsText, setText } from '../model/units.ts';
+import { clock, setsText, setText, weightNum } from '../model/units.ts';
 import { relativeDay, shortDate } from '../model/dates.ts';
 import { deleteExercise, exerciseOf, sessionsOf, useApp, useIndex } from '../store/app.ts';
 import { ask, openMenu, openSheet, push, useClose } from '../ui/layers.tsx';
@@ -8,6 +8,7 @@ import { BackButton, Button, CancelButton, Empty, Group, IconButton, Row, Screen
 import { Chart, type Point } from '../ui/Chart.tsx';
 import { ExerciseEditor } from './Picker.tsx';
 import { WorkoutPage } from './History.tsx';
+import { UnitSwitch } from './UnitSwitch.tsx';
 
 const DAY = 86_400_000;
 export const RANGES = [{ value: '1m', label: '1M', days: 31 }, { value: '3m', label: '3M', days: 92 }, { value: '6m', label: '6M', days: 183 }, { value: '1y', label: '1Y', days: 366 }, { value: 'all', label: 'All', days: Infinity }] as const;
@@ -51,6 +52,7 @@ export function ExercisePage({ id, sheet }: { id: string; sheet?: boolean }) {
   const [range, setRange] = useState<RangeId>(span > 200 ? '6m' : 'all');
   const shown = useMemo(() => inRange(points, range), [points, range]);
   const reps = ex.kind === 'lift' ? repRecords(sessions) : [];
+  const weighted = ex.kind === 'lift' || sessions.some((s) => s.sets.some((x) => x.kg));
 
   const menu = (el: HTMLElement) => openMenu(el, [
     { label: 'Edit Exercise', icon: 'pencil', pick: () => openSheet('Edit exercise', <ExerciseEditor exercise={ex} />) },
@@ -66,7 +68,12 @@ export function ExercisePage({ id, sheet }: { id: string; sheet?: boolean }) {
 
   return (
     <Screen title={ex.name} large left={sheet ? <CancelButton label="Close" /> : <BackButton />}
-      right={ex.custom && !ex.archived && <IconButton icon="more" label="Exercise options" onClick={(e) => menu(e.currentTarget)} />}>
+      right={(
+        <>
+          {weighted && <UnitSwitch />}
+          {ex.custom && !ex.archived && <IconButton icon="more" label="Exercise options" onClick={(e) => menu(e.currentTarget)} />}
+        </>
+      )}>
       <p className="subtitle">{ex.muscle}</p>
       {!sessions.length && <Empty icon="progress" title="Nothing logged yet">Your chart and records appear after the first workout with this exercise.</Empty>}
       {sessions.length > 0 && metrics.length > 1 && (
@@ -101,7 +108,7 @@ export function ExercisePage({ id, sheet }: { id: string; sheet?: boolean }) {
       {reps.length > 1 && (
         <Group title="Heaviest by reps">
           <ul className="tiles">
-            {reps.map((r) => <li key={r.reps}><span>{r.reps === 1 ? '1 rep' : `${r.reps}+ reps`}</span><b>{num(fromKg(r.kg, settings.weightUnit))}</b><span>{settings.weightUnit}</span></li>)}
+            {reps.map((r) => <li key={r.reps}><span>{r.reps === 1 ? '1 rep' : `${r.reps}+ reps`}</span><b>{weightNum(r.kg, settings.weightUnit)}</b><span>{settings.weightUnit}</span></li>)}
           </ul>
         </Group>
       )}

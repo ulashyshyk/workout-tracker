@@ -57,4 +57,21 @@ describe('number pad', () => {
     expect(stepped(2000, 1, 'meters', ex('rowing-machine'), kg)).toBe(2100);
     expect(stepped(60, -1, 'seconds', ex('plank'), kg)).toBe(55);
   });
+  it('steps to a round weight after switching units', () => {
+    const step = (kilos: number, by: 1 | -1, u: typeof kg | typeof lb, id = 'squat') => show(set({ kg: stepped(kilos, by, 'kg', ex(id), u) }), 'kg', ex(id), u);
+    expect([step(82.5, 1, lb), step(82.5, -1, lb)]).toEqual(['185', '180']);
+    const oneEightyFive = 185 * 0.45359237;
+    expect([step(oneEightyFive, 1, kg), step(oneEightyFive, -1, kg)]).toEqual(['85', '82.5']);
+    expect([step(oneEightyFive, 1, lb), step(oneEightyFive, -1, lb)]).toEqual(['190', '180']);
+    expect([step(-20, 1, lb, 'pull-up'), step(-20, -1, lb, 'pull-up')]).toEqual(['\u221240', '\u221245']);
+    expect(step(81.25, 1, kg)).toBe('83.75');
+    expect(step(1, -1, lb)).toBe('0');
+  });
+  it('shows a converted weight the same in the box and while typing over it', () => {
+    for (const [kilos, u, text] of [[82.5, lb, '181.9'], [100 * 0.45359237, kg, '45.4'], [100 * 0.45359237, lb, '100'], [-20, lb, '\u221244.1']] as const) {
+      const s = set({ kg: kilos });
+      expect(show(s, 'kg', ex('pull-up'), u)).toBe(text);
+      expect(showRaw(toRaw(s, 'kg', ex('pull-up'), u), 'kg')).toBe(text);
+    }
+  });
 });

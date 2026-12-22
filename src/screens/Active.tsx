@@ -10,6 +10,7 @@ import { Button, Group, IconButton, KindIcon, Row, Screen, Stats } from '../ui/p
 import { useEditor } from './Editor.tsx';
 import { RecordLines } from './History.tsx';
 import { RoutineEditor } from './Routines.tsx';
+import { UnitSwitch } from './UnitSwitch.tsx';
 
 export const openActive = (still = false) => openSheet('Workout in progress', <ActiveWorkout />, 'full', still);
 
@@ -83,7 +84,7 @@ function ActiveScreen({ workout }: { workout: Workout }) {
   return (
     <Screen title="Workout in progress" center={<Elapsed since={workout.startedAt} />} footer={pad}
       left={<IconButton icon="down" label="Hide workout" onClick={() => { settle(); close(); }} />}
-      right={<Button role="main" small onClick={finish}>Finish</Button>}>
+      right={<><UnitSwitch /><Button role="main" small onClick={finish}>Finish</Button></>}>
       <input className="title-field" type="text" maxLength={60} autoCapitalize="words" aria-label="Workout name" value={workout.name}
         onFocus={settle} onChange={(e) => updateActive((w) => ({ ...w, name: e.target.value }))} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
       <p className="subtitle">Started at {timeText(workout.startedAt)}</p>
@@ -109,9 +110,10 @@ function Summary({ id, plan }: { id: string; plan: RoutineEntry[] }) {
   const sets = setCount(t);
   const changed = routine && !samePlan(plan, routine.entries);
   const byExercise = groupBy(hits, (h) => h.exerciseId);
+  const weighted = t.kg > 0 || hits.some((h) => h.key === 'weight' || h.key === 'added' || h.key === 'max');
 
   return (
-    <Screen title={workout.name} large left={<IconButton icon="close" label="Close" onClick={close} />}>
+    <Screen title={workout.name} large left={<IconButton icon="close" label="Close" onClick={close} />} right={weighted && <UnitSwitch />}>
       <p className="subtitle">{dateLong(workout.startedAt)}</p>
       <Stats items={[
         { label: 'Time', value: duration(t.ms) },

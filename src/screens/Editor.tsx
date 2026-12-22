@@ -1,17 +1,19 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Exercise, SetEntry, SetField, Workout, WorkoutEntry } from '../model/types.ts';
+import type { Exercise, SetEntry, SetField, WeightUnit, Workout, WorkoutEntry } from '../model/types.ts';
 import { FIELDS, missingField, setScores, type Index, type RecordKey } from '../model/stats.ts';
 import { carryForward, extraSet, lastTime } from '../model/workouts.ts';
 import { allowsDecimal, allowsSign, fieldName, flipSign, fromRaw, header, show, showRaw, stepped, toRaw, typeKey } from '../model/entry.ts';
-import { paceLabel, setBrief } from '../model/units.ts';
+import { paceLabel, setBrief, setText } from '../model/units.ts';
 import { exerciseOf, lastSession, plannedEntry, saveNote, useApp, useIndex } from '../store/app.ts';
 import { ask, openMenu, openSheet, useClose, type MenuItem } from '../ui/layers.tsx';
 import { Button, CancelButton, IconButton, KindIcon, Medal, Screen } from '../ui/parts.ts';
 import { Icon } from '../ui/icons.tsx';
 import { Keypad } from '../ui/Keypad.tsx';
 import { ReorderList } from '../ui/ReorderList.tsx';
+import { SwipeRow } from '../ui/SwipeRow.tsx';
 import { openPicker } from './Picker.tsx';
 import { ExercisePage } from './ExercisePage.tsx';
+import { UnitSwitch } from './UnitSwitch.tsx';
 
 type Change = (f: (w: Workout) => Workout) => void;
 
@@ -21,6 +23,8 @@ interface Open {
   setId: string;
   field: SetField;
   raw: string;
+  /** The weight unit `raw` is in. */
+  unit: WeightUnit;
   /** Still showing the old number, so the first key replaces it. */
   fresh: boolean;
   /** The set as it was when the box was opened. */
@@ -76,11 +80,17 @@ export function useEditor(workout: Workout, change: Change, live: boolean): { bo
     return { entry, set: entry?.sets.find((s) => s.id === o.setId), ex: exerciseOf(exercises, entry?.exerciseId ?? '') };
   };
 
+  // Switching units with a weight open shows the same weight in the new one, ready to type over.
+  if (open?.field === 'kg' && open.unit !== settings.weightUnit) {
+    const { set, ex } = find(workout, open);
+    setOpen(set ? { ...open, raw: toRaw(set, 'kg', ex, settings), unit: settings.weightUnit, fresh: true } : null);
+  }
+
   /** The workout once the open box is left: later sets follow, and a set you emptied loses its tick. */
   const settled = (w: Workout): Workout => {
     if (!open) return w;
     const { set, ex } = find(w, open);
-    if (!set) return w;
+    if (!set || set === open.before) return w;
     const next = inSets(w, open.entryId, (sets) => carryForward(sets, open.setId, open.before));
     return set.done && missingField(set, ex.kind) ? patchSet(next, open.entryId, open.setId, UNTICKED) : next;
   };
@@ -94,7 +104,7 @@ export function useEditor(workout: Workout, change: Change, live: boolean): { bo
   const openBox = (w: Workout, entryId: string, setId: string, field: SetField) => {
     const { set, ex } = find(w, { entryId, setId });
     if (w !== workout) change(() => w);
-    setOpen(set ? { entryId, setId, field, raw: toRaw(set, field, ex, settings), fresh: true, before: set } : null);
+    setOpen(set ? { entryId, setId, field, raw: toRaw(set, field, ex, settings), unit: settings.weightUnit, fresh: true, before: set } : null);
   };
 
   useEffect(() => {
@@ -132,6 +142,7 @@ export function useEditor(workout: Workout, change: Change, live: boolean): { bo
           const value = stepped(set[open.field], by, open.field, ex, settings);
           enter(value, toRaw({ ...set, [open.field]: value }, open.field, ex, settings), true);
         }}
+        units={FIELDS[ex.kind].includes('kg') && <UnitSwitch />}
         onHide={settle}
         onNext={() => {
           const w = settled(workout);
@@ -179,11 +190,22 @@ export function useEditor(workout: Workout, change: Change, live: boolean): { bo
     openMenu(el, items);
   };
 
+  const deleteSet = (entry: WorkoutEntry, set: SetEntry) => change((w) => inSets(w, entry.id, (sets) => sets.filter((s) => s.id !== set.id)));
+  /** The button takes the last set off. It sits next to Add Set, so a set you've ticked needs a second tap. */
+  const removeLast = async (entry: WorkoutEntry, ex: Exercise) => {
+    const set = entry.sets.at(-1)!;
+    settle();
+    if (live && set.done && (await ask('Remove the last set?', `You ticked ${setText(set, ex.kind, ex.pace, settings)}.`, [
+      { label: 'Cancel', value: 'no', role: 'cancel' }, { label: 'Remove', value: 'yes', role: 'danger' },
+    ])) !== 'yes') return;
+    deleteSet(entry, set);
+  };
+
   const setMenu = (el: HTMLElement, entry: WorkoutEntry, set: SetEntry) => {
     settle();
     openMenu(el, [
       { label: set.warmup ? 'Count as Working Set' : 'Mark as Warm-Up', icon: 'swap', pick: () => change((w) => patchSet(w, entry.id, set.id, { warmup: set.warmup ? undefined : true })) },
-      { label: 'Delete Set', icon: 'trash', danger: true, pick: () => change((w) => inSets(w, entry.id, (sets) => sets.filter((s) => s.id !== set.id))) },
+      { label: 'Delete Set', icon: 'trash', danger: true, pick: () => deleteSet(entry, set) },
     ]);
   };
 
@@ -215,37 +237,44 @@ export function useEditor(workout: Workout, change: Change, live: boolean): { bo
                 const last = previous[i];
                 const pace = set.meters && set.seconds && ex.pace !== 'none' ? paceLabel(set.seconds / set.meters, ex.pace ?? 'pace', settings.distanceUnit) : '';
                 return (
-                  <div className="set" key={set.id} data-done={(live && set.done) || undefined}>
-                    <button type="button" className="set-name" data-warm={set.warmup || undefined} aria-label={`${spoken} options`} onClick={(e) => setMenu(e.currentTarget, entry, set)}>{name}</button>
-                    <span className="set-last">
-                      {records.has(set.id) ? <Medal label="Record" /> : !live ? pace
-                        : last ? setBrief(last, ex.kind, ex.pace, settings).split(' · ').map((part) => <span key={part}>{part}</span>)
-                        : <span aria-label="No last time">&ndash;</span>}
-                    </span>
-                    {FIELDS[ex.kind].map((field) => {
-                      const on = open?.setId === set.id && open.field === field;
-                      const text = on ? showRaw(open.raw, field) : show(set, field, ex, settings);
-                      return (
-                        <button key={field} type="button" className="box" data-on={on || undefined} data-fresh={(on && open.fresh && text !== '') || undefined}
-                          data-planned={(live && !set.done && !set.edited) || undefined} data-long={text.length > 5 || undefined}
-                          aria-label={`${spoken}, ${fieldName(field, ex, settings)}, ${text || 'empty'}`}
-                          onClick={() => openBox(settled(workout), entry.id, set.id, field)}>
-                          {text || (on ? '' : <span className="blank">&ndash;</span>)}
+                  <SwipeRow key={set.id} label={`Delete ${spoken.toLowerCase()}`} onDelete={() => { settle(); deleteSet(entry, set); }}>
+                    <div className="set" data-done={(live && set.done) || undefined}>
+                      <button type="button" className="set-name" data-warm={set.warmup || undefined} aria-label={`${spoken} options`} onClick={(e) => setMenu(e.currentTarget, entry, set)}>{name}</button>
+                      <span className="set-last">
+                        {records.has(set.id) ? <Medal label="Record" /> : !live ? pace
+                          : last ? setBrief(last, ex.kind, ex.pace, settings).split(' · ').map((part) => <span key={part}>{part.replace('× ', '×\u00a0')}</span>)
+                          : <span aria-label="No last time">&ndash;</span>}
+                      </span>
+                      {FIELDS[ex.kind].map((field) => {
+                        const on = open?.setId === set.id && open.field === field;
+                        const text = on ? showRaw(open.raw, field) : show(set, field, ex, settings);
+                        return (
+                          <button key={field} type="button" className="box" data-on={on || undefined} data-fresh={(on && open.fresh && text !== '') || undefined}
+                            data-planned={(live && !set.done && !set.edited) || undefined} data-long={text.length > 5 || undefined}
+                            aria-label={`${spoken}, ${fieldName(field, ex, settings)}, ${text || 'empty'}`}
+                            onClick={() => openBox(settled(workout), entry.id, set.id, field)}>
+                            {text || (on ? '' : <span className="blank">&ndash;</span>)}
+                          </button>
+                        );
+                      })}
+                      {live && (
+                        <button type="button" className="tick" role="checkbox" aria-checked={!!set.done} aria-label={`${spoken} done`} onClick={() => tick(settled(workout), entry.id, set.id)}>
+                          <Icon name="check" size={20} />
                         </button>
-                      );
-                    })}
-                    {live && (
-                      <button type="button" className="tick" role="checkbox" aria-checked={!!set.done} aria-label={`${spoken} done`} onClick={() => tick(settled(workout), entry.id, set.id)}>
-                        <Icon name="check" size={20} />
-                      </button>
-                    )}
-                    {live && pace && <span className="set-extra">{pace}</span>}
-                  </div>
+                      )}
+                      {live && pace && <span className="set-extra">{pace}</span>}
+                    </div>
+                  </SwipeRow>
                 );
               })}
-              <button type="button" className="add-set" onClick={() => { settle(); change((w) => inSets(w, entry.id, (sets) => [...sets, extraSet(sets)])); }}>
-                <Icon name="plus" size={18} />Add Set
-              </button>
+              <div className="set-actions">
+                {entry.sets.length > 0 && (
+                  <button type="button" className="add-set" data-quiet="" onClick={() => removeLast(entry, ex)}><Icon name="minus" size={18} />Remove Set</button>
+                )}
+                <button type="button" className="add-set" onClick={() => { settle(); change((w) => inSets(w, entry.id, (sets) => [...sets, extraSet(sets)])); }}>
+                  <Icon name="plus" size={18} />Add Set
+                </button>
+              </div>
             </div>
           </section>
         );

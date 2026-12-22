@@ -20,7 +20,7 @@ export function Screen({ title, center, large, left, right, footer, children }: 
   const inline = large && !left;
   return (
     <div className="screen">
-      <header className="bar" data-stuck={scrolled || undefined}>
+      <header className="bar" data-stuck={scrolled || undefined} data-center={center ? '' : undefined}>
         <div className="bar-side">{left}</div>
         {large ? <div className="bar-title" aria-hidden="true" data-hidden={!scrolled || undefined}>{title}</div>
           : <div className="bar-title"><h1 className={center ? 'hidden' : undefined}>{title}</h1>{center}</div>}

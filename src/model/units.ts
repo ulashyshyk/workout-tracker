@@ -19,7 +19,17 @@ export function num(n: number, decimals = 2, grouping = true): string {
   return n < 0 && rounded !== 0 ? MINUS + text : text;
 }
 
-export const weight = (kg: number, unit: WeightUnit, decimals = 2) => `${num(fromKg(kg, unit), decimals)} ${unit}`;
+/** False for a weight converted from the other unit: nobody types 132.27736 lb. */
+export const isAsTyped = (n: number) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6;
+
+/** A weight typed in this unit shows as it was typed; one converted from the other is rounded to a tenth. */
+export function weightNum(kg: number, unit: WeightUnit, grouping = true): string {
+  const n = fromKg(kg, unit);
+  return num(n, isAsTyped(n) ? 2 : 1, grouping);
+}
+
+export const weight = (kg: number, unit: WeightUnit, decimals?: number) =>
+  `${decimals === undefined ? weightNum(kg, unit) : num(fromKg(kg, unit), decimals)} ${unit}`;
 
 /** Rowers and pools count meters; everything else uses the chosen unit. */
 export const distanceUnitFor = (style: PaceStyle | undefined, unit: DistanceUnit): DistanceUnit | 'm' =>
@@ -100,7 +110,7 @@ export function setsText(sets: SetEntry[], kind: Kind, style: PaceStyle | undefi
 
 /** The short form for the narrow "Last time" column: no units, since the headers carry them. */
 export function setBrief(set: SetEntry, kind: Kind, style: PaceStyle | undefined, u: Units): string {
-  const load = set.kg ? num(fromKg(set.kg, u.weightUnit), 2, false) : '';
+  const load = set.kg ? weightNum(set.kg, u.weightUnit, false) : '';
   const signed = load && (set.kg ?? 0) > 0 ? `+${load}` : load;
   switch (kind) {
     case 'lift': return `${load || 0} × ${set.reps ?? 0}`;

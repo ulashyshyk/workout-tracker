@@ -1,5 +1,5 @@
 import type { Exercise, SetEntry, SetField } from './types.ts';
-import { clock, distanceUnitFor, fromKg, fromMeters, num, toKg, toMeters, type Units } from './units.ts';
+import { clock, distanceUnitFor, fromKg, fromMeters, isAsTyped, num, toKg, toMeters, weightNum, type Units } from './units.ts';
 
 /**
  * Typing on the number pad. While a box is open it holds plain characters ("82.5", or "2610"
@@ -38,7 +38,7 @@ export function show(set: SetEntry, field: SetField, ex: Exercise, u: Units): st
   const v = set[field];
   if (v === null) return '';
   switch (field) {
-    case 'kg': return num(fromKg(v, u.weightUnit), 2, false);
+    case 'kg': return weightNum(v, u.weightUnit, false);
     case 'reps': return String(v);
     case 'meters': return num(fromMeters(v, lengthUnit(ex, u)), lengthUnit(ex, u) === 'm' ? 0 : 2, false);
     case 'seconds': return clock(v);
@@ -81,16 +81,22 @@ export function typeKey(raw: string, key: string, field: SetField): string {
 
 export const flipSign = (raw: string) => (raw.startsWith('-') ? raw.slice(1) : `-${raw}`);
 
+/** A weight converted from the other unit goes to the next round one: 132.3 lb to 135 or 130. */
+function steppedWeight(kg: number, by: 1 | -1, u: Units): number {
+  const size = u.weightUnit === 'kg' ? 2.5 : 5;
+  const now = fromKg(kg, u.weightUnit);
+  const steps = now / size;
+  return toKg(isAsTyped(now) ? now + by * size : (by > 0 ? Math.ceil(steps) : Math.floor(steps)) * size, u.weightUnit);
+}
+
 /** The - and + keys move by an amount that makes sense for the box. */
 export function stepped(value: number | null, by: 1 | -1, field: SetField, ex: Exercise, u: Units): number {
   const now = value ?? 0;
   const unit = lengthUnit(ex, u);
-  const size = {
-    kg: toKg(u.weightUnit === 'kg' ? 2.5 : 5, u.weightUnit),
+  const next = field === 'kg' ? steppedWeight(now, by, u) : now + by * {
     reps: 1,
     meters: unit === 'm' ? 100 : toMeters(0.1, unit),
     seconds: ex.kind === 'cardio' ? 60 : 5,
   }[field];
-  const next = now + by * size;
   return allowsSign(field, ex) ? next : Math.max(0, next);
 }

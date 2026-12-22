@@ -1,20 +1,21 @@
 import { relativeDay } from '../model/dates.ts';
 import { KIND_NAME } from '../model/library.ts';
-import type { DistanceUnit, WeightUnit } from '../model/types.ts';
+import type { DistanceUnit } from '../model/types.ts';
 import { eraseAll, saveSettings, useApp } from '../store/app.ts';
 import { ask, closeSheets, openSheet, tell, toast } from '../ui/layers.tsx';
 import { CancelButton, Group, KindIcon, Row, Screen, Segments } from '../ui/parts.ts';
 import { Icon } from '../ui/icons.tsx';
 import { ExerciseEditor } from './Picker.tsx';
 import { ExercisePage } from './ExercisePage.tsx';
+import { UnitSwitch } from './UnitSwitch.tsx';
 import { backUp, chooseBackup } from './files.ts';
 
 export function UnitRows() {
-  const { weightUnit, distanceUnit } = useApp((s) => s.settings);
+  const { distanceUnit } = useApp((s) => s.settings);
   return (
     <>
       <div className="row"><span className="row-text"><span className="row-title">Weight</span></span>
-        <Segments<WeightUnit> label="Weight unit" value={weightUnit} onChange={(v) => saveSettings({ weightUnit: v })} options={[{ value: 'kg', label: 'kg' }, { value: 'lb', label: 'lb' }]} /></div>
+        <UnitSwitch /></div>
       <div className="row"><span className="row-text"><span className="row-title">Distance</span></span>
         <Segments<DistanceUnit> label="Distance unit" value={distanceUnit} onChange={(v) => saveSettings({ distanceUnit: v })} options={[{ value: 'km', label: 'km' }, { value: 'mi', label: 'mi' }]} /></div>
     </>

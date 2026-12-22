@@ -5,6 +5,8 @@ interface KeypadProps {
   decimal: boolean;
   /** Shows a plus/minus key, for assisted bodyweight sets. */
   sign?: boolean;
+  /** The kg and lb switch, where a weight can be typed. */
+  units?: ReactNode;
   next: string;
   onDigit: (d: string) => void;
   onBackspace: () => void;
@@ -55,12 +57,15 @@ export function Keypad(p: KeypadProps) {
         <Key soft repeat label="Delete" act={p.onBackspace}><Icon name="backspace" size={26} /></Key>
       </div>
       <div className="side">
-        <button type="button" className="key" data-soft="" aria-label="Hide number pad" onClick={p.onHide}><Icon name="down" size={24} /></button>
-        <div className="step">
+        <div className="pair">
+          <button type="button" className="key" data-soft="" aria-label="Hide number pad" onClick={p.onHide}><Icon name="down" size={24} /></button>
+          {p.sign && p.onSign && <Key soft label="Switch between added weight and assistance" act={p.onSign}><span className="pm">+/&minus;</span></Key>}
+        </div>
+        <div className="pair">
           <Key soft repeat label="Less" act={() => p.onStep(-1)}><Icon name="minus" size={24} /></Key>
           <Key soft repeat label="More" act={() => p.onStep(1)}><Icon name="plus" size={24} /></Key>
         </div>
-        {p.sign && p.onSign && <Key soft label="Switch between added weight and assistance" act={p.onSign}><span className="pm">+/&minus;</span></Key>}
+        {p.units}
         <button type="button" className="key" data-main="" onClick={p.onNext}>{p.next}</button>
       </div>
     </div>

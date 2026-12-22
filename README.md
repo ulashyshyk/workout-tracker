@@ -1,6 +1,6 @@
 # Workouts
 
-A workout tracker for the iPhone Home Screen. It logs lifting, cardio, bodyweight training and body weight, shows progress and records for every exercise, and works with no signal.
+A workout tracker for the iPhone Home Screen. It logs lifting, cardio, bodyweight training and body weight, shows progress and records for every exercise, switches between kg and lb on any screen, and works with no signal.
 
 Everything you log stays on your phone. There is no account and no server, so make a backup now and then: **Workout → Settings → Back Up**.
 

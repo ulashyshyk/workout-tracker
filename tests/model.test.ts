@@ -24,10 +24,18 @@ describe('units', () => {
   it('round-trips pounds exactly as typed', () => {
     for (let x = 0; x <= 700; x += 2.5) expect(num(fromKg(toKg(x, 'lb'), 'lb'), 2, false)).toBe(String(x));
   });
+  it('shows a weight as it was typed, or rounded when it comes from the other unit', () => {
+    expect(weight(62.25, 'kg')).toBe('62.25 kg');
+    expect(weight(toKg(187.25, 'lb'), 'lb')).toBe('187.25 lb');
+    expect(weight(82.5, 'lb')).toBe('181.9 lb');
+    expect(weight(toKg(185, 'lb'), 'kg')).toBe('83.9 kg');
+    expect(weight(toKg(-45, 'lb'), 'kg')).toBe('\u221220.4 kg');
+    expect(weight(100, 'lb', 0)).toBe('220 lb');
+    for (let x = 0; x <= 1000; x += 0.25) expect(weight(toKg(x, 'lb'), 'lb')).toBe(`${num(x)} lb`);
+  });
   it('trims zeros and groups thousands', () => {
     expect(weight(82.5, 'kg')).toBe('82.5 kg');
     expect(weight(6240, 'kg')).toBe('6,240 kg');
-    expect(weight(100, 'lb')).toBe('220.46 lb');
     expect(num(-20)).toBe('\u221220');
     expect(num(-0.001)).toBe('0');
   });
@@ -262,11 +270,12 @@ describe('logging', () => {
   });
 
   it('sums a workout up', () => {
+    const line = (t: ReturnType<typeof totals>) => totalsText(t, kg).replaceAll('\u00a0', ' ');
     const w = workout(day(1), { squat: [lift(60, 5, { warmup: true }), lift(100, 5), lift(100, 5)], running: [set({ meters: 5000, seconds: 1500 })] });
-    expect(totalsText(totals(w, exercises), kg)).toBe('1 h · 3 sets · 1,000 kg · 5 km');
+    expect(line(totals(w, exercises))).toBe('1 h · 3 sets · 1,000 kg · 5 km');
     const warm = (n: number) => workout(day(1), { squat: Array.from({ length: n }, () => lift(60, 5, { warmup: true })) });
-    expect(totalsText(totals(warm(2), exercises), kg)).toBe('1 h · 2 warm-ups');
-    expect(totalsText(totals(warm(1), exercises), kg)).toBe('1 h · 1 warm-up');
+    expect(line(totals(warm(2), exercises))).toBe('1 h · 2 warm-ups');
+    expect(line(totals(warm(1), exercises))).toBe('1 h · 1 warm-up');
   });
 });
 

@@ -260,7 +260,7 @@ export function totals(w: Workout, exercises: Map<string, Exercise>): Totals {
 export const setCount = (t: Totals): { label: string; count: number } =>
   (t.sets || !t.warmups ? { label: 'Sets', count: t.sets } : { label: 'Warm-ups', count: t.warmups });
 
-/** "52 min · 18 sets · 6,240 kg" */
+/** "52 min · 18 sets · 6,240 kg", which breaks between the parts and never inside one. */
 export function totalsText(t: Totals, u: Units): string {
   const { label, count } = setCount(t);
   return [
@@ -268,7 +268,7 @@ export function totalsText(t: Totals, u: Units): string {
     `${count} ${(count === 1 ? label.slice(0, -1) : label).toLowerCase()}`,
     t.kg ? weight(t.kg, u.weightUnit, 0) : '',
     t.meters ? distance(t.meters, u.distanceUnit) : '',
-  ].filter(Boolean).join(' · ');
+  ].filter(Boolean).map((part) => part.replaceAll(' ', '\u00a0')).join(' · ');
 }
 
 /** Each weigh-in with the average of the seven days ending on it, which hides day-to-day water weight. */

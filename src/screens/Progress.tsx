@@ -8,6 +8,7 @@ import { Empty, KindIcon, Row, Screen, Segments } from '../ui/parts.ts';
 import { Icon } from '../ui/icons.tsx';
 import { Spark } from '../ui/Chart.tsx';
 import { ExercisePage } from './ExercisePage.tsx';
+import { UnitSwitch } from './UnitSwitch.tsx';
 
 type Filter = 'all' | 'lift' | 'bodyweight' | 'cardio';
 const fits = (e: Exercise, f: Filter) => f === 'all' || e.kind === f || (f === 'bodyweight' && e.kind === 'hold');
@@ -35,7 +36,7 @@ export function ProgressTab() {
   const shown = items.filter((x) => fits(x.ex, filter) && matchScore(x.ex, query) > 0);
 
   return (
-    <Screen title="Progress" large>
+    <Screen title="Progress" large right={<UnitSwitch />}>
       {!items.length && <Empty icon="progress" title="Nothing to chart yet">Finish a workout and each exercise gets its own chart and records here.</Empty>}
       {items.length > 8 && (
         <label className="search"><Icon name="search" size={20} />
@@ -54,7 +55,7 @@ export function ProgressTab() {
       {shown.length > 0 && (
         <div className="group block tight">
           {shown.map(({ ex, m, values }) => (
-            <Row key={ex.id} lead={<KindIcon kind={ex.kind} />} title={ex.name} sub={`${m.label} ${m.text(values.at(-1)!)}`} chevron
+            <Row key={ex.id} lead={<KindIcon kind={ex.kind} />} title={ex.name} sub={<>{m.label} <span className="whole">{m.text(values.at(-1)!)}</span></>} chevron
               end={values.length > 1 && <Spark values={values} inverted={m.inverted} kind={ex.kind} />} onClick={() => push(<ExercisePage id={ex.id} />)} />
           ))}
         </div>

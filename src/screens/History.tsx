@@ -12,6 +12,7 @@ import { useEditor } from './Editor.tsx';
 import { RoutineEditor } from './Routines.tsx';
 import { beginAgain } from './Active.tsx';
 import { ExercisePage } from './ExercisePage.tsx';
+import { UnitSwitch } from './UnitSwitch.tsx';
 
 const PAGE = 60;
 
@@ -25,7 +26,7 @@ export function HistoryTab() {
   const months = groupBy(workouts.slice(0, limit), (w) => monthKey(w.startedAt));
 
   return (
-    <Screen title="History" large right={<IconButton icon="plus" label="Add a past workout" onClick={() => openSheet('Past workout', <EditWorkout />)} />}>
+    <Screen title="History" large right={<><UnitSwitch /><IconButton icon="plus" label="Add a past workout" onClick={() => openSheet('Past workout', <EditWorkout />)} /></>}>
       {!workouts.length && <Empty icon="history" title="No workouts yet">Finished workouts show up here. To add one you already did, tap the plus.</Empty>}
       {[...months].map(([key, list]) => {
         const total = perMonth.get(key)!.length;
@@ -53,7 +54,7 @@ export function RecordLines({ hits, medal }: { hits: RecordHit[]; medal?: boolea
     const ex = exerciseOf(exercises, h.exerciseId);
     return (
       <span className="record-line" key={h.key}>
-        {medal && <Icon name="medal" size={15} />}{recordName(h.key, ex.pace)} <b>{recordText(h.key, h.value, ex, settings)}</b>, was {recordText(h.key, h.previous, ex, settings)}
+        {medal && <Icon name="medal" size={15} />}{recordName(h.key, ex.pace)} <b className="whole">{recordText(h.key, h.value, ex, settings)}</b>, was <span className="whole">{recordText(h.key, h.previous, ex, settings)}</span>
       </span>
     );
   });
@@ -67,9 +68,11 @@ export function WorkoutPage({ id }: { id: string }) {
   if (!workout) return null;
   const t = totals(workout, exercises);
   const sets = setCount(t);
+  const weighted = workout.entries.some((e) => exerciseOf(exercises, e.exerciseId).kind === 'lift' || e.sets.some((s) => s.kg));
 
   return (
-    <Screen title={workout.name} large left={<BackButton />} right={<Button small onClick={() => openSheet('Edit workout', <EditWorkout workout={workout} />)}>Edit</Button>}>
+    <Screen title={workout.name} large left={<BackButton />}
+      right={<>{weighted && <UnitSwitch />}<Button small onClick={() => openSheet('Edit workout', <EditWorkout workout={workout} />)}>Edit</Button></>}>
       <p className="subtitle">{dateLong(workout.startedAt)}, {timeText(workout.startedAt)}</p>
       <Stats items={[
         ...(t.ms >= 30_000 ? [{ label: 'Time', value: duration(t.ms) }] : []),
@@ -161,7 +164,8 @@ function EditWorkout({ workout }: { workout?: Workout }) {
   };
 
   return (
-    <Screen title={workout ? 'Edit Workout' : 'Past Workout'} left={<CancelButton />} right={<Button role="main" small onClick={save}>Save</Button>} footer={pad}>
+    <Screen title={workout ? 'Edit Workout' : 'Past Workout'} large left={<CancelButton />} footer={pad}
+      right={<><UnitSwitch /><Button role="main" small onClick={save}>Save</Button></>}>
       <div className="group block first">
         <label className="row"><span className="row-text"><span className="row-title">Name</span></span>
           <input className="inline" type="text" maxLength={60} autoCapitalize="words" value={draft.name} onFocus={settle} onChange={(e) => { const name = e.target.value; setDraft((w) => ({ ...w, name })); }} /></label>
