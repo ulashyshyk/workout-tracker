@@ -6,7 +6,7 @@ Everything you log stays on your phone. There is no account and no server, so ma
 
 ## Put it on your iPhone
 
-1. Open the app's link in Safari.
+1. Open <https://ulashyshyk.github.io/workout-tracker/> in Safari.
 2. Tap the page menu in the address bar, then **Share**.
 3. Tap **Add to Home Screen**, leave **Open as Web App** on, and tap **Add**.
 
